@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <!-- 모바일 환경에서 화면 확대 축소 방지 및 터치 최적화 -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>출동! 중장비 박사 퀴즈</title>
+    <!-- 아기자기하고 귀여운 동화풍 폰트 (Jua) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    <style>
+        /* 기본 리셋 및 폰트 설정 */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none; /* 텍스트 선택 방지 (아이들 터치 오류 방지) */
+            -webkit-tap-highlight-color: transparent; /* 터치 시 파란 박스 방지 */
+        }
+
+        body {
+            font-family: 'Jua', sans-serif;
+            background-color: #FFFDE7; /* 부드러운 파스텔 노란색 */
+            color: #4E342E;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            touch-action: manipulation; /* 더블 탭 확대 방지 */
+        }
+
+        #app {
+            width: 100%;
+            max-width: 800px;
+            height: 100%;
+            position: relative;
+            background-color: #FFFDE7;
+            box-shadow: 0 0 20px rgba(0,0,0,0.05);
+            display: flex;
+            flex-direction: column;
+            border-left: 10px solid #FFCA28;
+            border-right: 10px solid #FFCA28;
+        }
+
+        /* 공사장 안전띠 패턴 (귀엽게 재해석) */
+        .safety-bar {
+            height: 20px;
+            width: 100%;
+            background: repeating-linear-gradient(
+                45deg,
+                #FFCA28,
+                #FFCA28 15px,
+                #424242 15px,
+                #424242 30px
+            );
+            flex-shrink: 0;
+        }
+
+        /* 화면 공통 스타일 */
+        .screen {
+            position: absolute;
+            top: 20px; /* safety bar 높이 */
+            left: 0;
+            width: 100%;
+            height: calc(100% - 40px); /* 상하 safety bar 제외 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s ease-in-out, transform 0.5s ease-in-out;
+            transform: scale(0.95);
+            z-index: 10;
+        }
+
+        .screen.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+        }
+
+        /* 메인 화면 */
+        .title {
+            font-size: 3.5rem;
+            color: #FF8F00;
+            text-shadow: 2px 2px 0px #FFF, 4px 4px 0px #FFE082;
+            margin-bottom: 20px;
+            text-align: center;
+            line-height: 1.2;
+            word-break: keep-all;
+        }
+
+        .main-img {
+            width: 250px;
+            height: 250px;
+            margin-bottom: 30px;
+            animation: bounce 2s infinite ease-in-out;
+        }
+
+        /* 이름 입력창 스타일 추가 */
+        .name-input {
+            width: 80%;
+            max-width: 400px;
+            padding: 20px;
+            font-size: 2rem;
+            font-family: 'Jua', sans-serif;
+            text-align: center;
+            border: 5px solid #FFCA28;
+            border-radius: 20px;
+            margin-bottom: 20px;
+            color: #4E342E;
+            outline: none;
+            box-shadow: inset 0 3px 6px rgba(0,0,0,0.1);
+            transition: border-color 0.2s;
+        }
+        .name-input:focus {
+            border-color: #FF8F00;
+        }
+        .name-input::placeholder {
+            color: #BDBDBD;
+        }
+
+        .btn {
+            background-color: #FFCA28;
+            border: 6px solid #FF8F00;
+            border-radius: 40px;
+            padding: 25px 50px;
+            font-size: 2.8rem;
+            font-family: 'Jua', sans-serif;
+            color: #4E342E;
+            cursor: pointer;
+            box-shadow: 0 10px 0 #FF8F00, 0 15px 20px rgba(0,0,0,0.2);
+            transition: all 0.1s;
+            width: 80%;
+            max-width: 400px;
+        }
+
+        .btn:active {
+            transform: translateY(10px);
+            box-shadow: 0 0px 0 #FF8F00, 0 5px 10px rgba(0,0,0,0.2);
+        }
+
+        /* 퀴즈 화면 */
+        .question-header {
+            width: 100%;
+            text-align: center;
+            margin-bottom: 15px;
+            flex-shrink: 0;
+        }
+
+        .question-text {
+            font-size: 2.5rem;
+            color: #424242;
+            background-color: #FFECB3;
+            padding: 10px 25px;
+            border-radius: 40px;
+            display: inline-block;
+            border: 5px solid #FFCA28;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .cards-container {
+            display: flex;
+            flex-direction: column; /* 기본적으로 세로 배치 (모바일) */
+            gap: 15px;
+            width: 100%;
+            flex: 1; /* 화면의 남은 공간을 모두 차지! */
+            margin-bottom: 10px;
+        }
+
+        /* 가로 모드이거나 태블릿 이상 화면일 때 가로 배치로 변경 */
+        @media (min-width: 600px), (orientation: landscape) {
+            .cards-container {
+                flex-direction: row;
+            }
+            .question-text {
+                font-size: 3rem;
+            }
+        }
+
+        .card {
+            background-color: white;
+            border-radius: 35px;
+            border: 6px solid #FFF9C4;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex: 1; /* 각 카드가 화면을 균등하고 거대하게 차지! */
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .card:active {
+            transform: scale(0.95);
+            box-shadow: 0 3px 5px rgba(0,0,0,0.1);
+            border-color: #FFCA28;
+            background-color: #FFFDE7;
+        }
+
+        .card svg {
+            width: 100%;
+            height: 100%;
+            max-width: none; /* 크기 제한 해제 */
+            max-height: none; /* 크기 제한 해제 */
+            transform: scale(1.3); /* 일러스트 크기를 화면에 꽉 차게 대폭 확대 */
+        }
+
+        /* 결과 화면 */
+        .result-title {
+            font-size: 3rem;
+            color: #E91E63;
+            text-align: center;
+            margin-bottom: 30px;
+            line-height: 1.3;
+            word-break: keep-all;
+        }
+
+        .medal-img {
+            width: 300px;
+            height: 300px;
+            margin-bottom: 40px;
+            animation: popIn 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        /* 피드백 오버레이 (정답/오답 팝업) */
+        #feedback-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.92);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+
+        #feedback-overlay.show {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .feedback-content {
+            text-align: center;
+            transform: scale(0.5);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #feedback-overlay.show .feedback-content {
+            transform: scale(1);
+        }
+
+        .feedback-emoji {
+            font-size: 10rem;
+            margin-bottom: 20px;
+        }
+
+        .feedback-text {
+            font-size: 3.5rem;
+            color: #FF5722;
+            text-shadow: 3px 3px 0px #FFF;
+            line-height: 1.2;
+        }
+
+        /* 애니메이션 */
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-20px); }
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0) rotate(-20deg); opacity: 0; }
+            80% { transform: scale(1.1) rotate(10deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+
+        /* 폭죽 캔버스 */
+        #confetti-canvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 200;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <!-- 상하 공사장 안전띠 패턴 -->
+    <div class="safety-bar"></div>
+    
+    <!-- 폭죽 효과를 위한 캔버스 -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- 1. 메인 화면 -->
+    <div id="main-screen" class="screen active">
+        <h1 class="title">출동!<br>중장비 박사 퀴즈</h1>
+        <div class="main-img">
+            <!-- 메인 장식용 귀여운 불도저 SVG -->
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <rect x="30" y="60" width="60" height="25" rx="12" fill="#424242"/>
+                <circle cx="40" cy="72" r="8" fill="#9E9E9E"/><circle cx="60" cy="72" r="8" fill="#9E9E9E"/><circle cx="80" cy="72" r="8" fill="#9E9E9E"/>
+                <rect x="35" y="30" width="50" height="35" rx="8" fill="#FF9800"/>
+                <rect x="55" y="15" width="25" height="20" rx="5" fill="#FFB74D"/>
+                <rect x="60" y="20" width="15" height="10" rx="3" fill="#81D4FA"/>
+                <!-- 표정 -->
+                <circle cx="45" cy="45" r="3" fill="#5D4037"/><circle cx="55" cy="45" r="3" fill="#5D4037"/>
+                <path d="M 47 50 Q 50 55 53 50" fill="none" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/>
+                <!-- 큰 삽 -->
+                <path d="M 30 20 Q 10 50 30 90 L 5 90 Q 0 50 15 20 Z" fill="#9E9E9E" stroke="#757575" stroke-width="3"/>
+                <line x1="25" y1="55" x2="40" y2="55" stroke="#757575" stroke-width="8" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <!-- 조카 이름 입력창 추가 -->
+        <input type="text" id="child-name" class="name-input" placeholder="조카 이름 (예: 도현)" autocomplete="off">
+        <button class="btn" onclick="startGame()">시작하기</button>
+    </div>
+
+    <!-- 2. 퀴즈 화면 -->
+    <div id="quiz-screen" class="screen">
+        <div class="question-header">
+            <div class="question-text" id="question-title">레미콘을 찾아라!</div>
+        </div>
+        <!-- 보기 카드 3개가 들어갈 아주 거대한 컨테이너 -->
+        <div class="cards-container" id="cards-container">
+            <!-- 카드가 JS로 동적 생성됨 -->
+        </div>
+    </div>
+
+    <!-- 3. 결과 화면 -->
+    <div id="result-screen" class="screen">
+        <h2 class="result-title" id="result-title">우와!<br>너는 천재<br>중장비 박사야!</h2>
+        <div class="medal-img">
+            <!-- 왕관/메달 SVG -->
+            <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                <!-- 왕관 -->
+                <path d="M 5 70 L 20 20 L 35 50 L 50 10 L 65 50 L 80 20 L 95 70 Z" fill="#FFD54F" stroke="#FFB300" stroke-width="4" stroke-linejoin="round"/>
+                <!-- 보석 -->
+                <circle cx="50" cy="30" r="6" fill="#E91E63"/>
+                <circle cx="35" cy="55" r="5" fill="#2196F3"/>
+                <circle cx="65" cy="55" r="5" fill="#4CAF50"/>
+                <!-- 귀여운 표정 -->
+                <circle cx="40" cy="60" r="4" fill="#4E342E"/>
+                <circle cx="60" cy="60" r="4" fill="#4E342E"/>
+                <path d="M 45 65 Q 50 72 55 65" fill="none" stroke="#4E342E" stroke-width="4" stroke-linecap="round"/>
+                <path d="M 15 75 L 85 75" stroke="#FFB300" stroke-width="6" stroke-linecap="round"/>
+                <path d="M 20 85 L 80 85" stroke="#FFB300" stroke-width="6" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <button class="btn" onclick="resetGame()">다시 하기</button>
+    </div>
+
+    <!-- 정답/오답 오버레이 -->
+    <div id="feedback-overlay">
+        <div class="feedback-content">
+            <div class="feedback-emoji" id="feedback-emoji">🎉</div>
+            <h2 class="feedback-text" id="feedback-message">딩동댕! 정말 멋져!</h2>
+        </div>
+    </div>
+
+    <!-- 하단 공사장 안전띠 패턴 -->
+    <div class="safety-bar" style="position:absolute; bottom:0;"></div>
+</div>
+
+<script>
+    /* --- 중장비 데이터 7종 (특징이 뚜렷한 고품질 커스텀 SVG) --- */
+    const machineryData = [
+        {
+            id: 'dump_truck',
+            name: '덤프트럭',
+            svg: `
+                <g transform="translate(10, 10) scale(0.85)">
+                    <!-- 바퀴 -->
+                    <circle cx="20" cy="75" r="14" fill="#424242"/><circle cx="20" cy="75" r="5" fill="#E0E0E0"/>
+                    <circle cx="65" cy="75" r="14" fill="#424242"/><circle cx="65" cy="75" r="5" fill="#E0E0E0"/>
+                    <circle cx="85" cy="75" r="14" fill="#424242"/><circle cx="85" cy="75" r="5" fill="#E0E0E0"/>
+                    <!-- 차체 -->
+                    <rect x="15" y="60" width="80" height="10" rx="4" fill="#BDBDBD"/>
+                    <!-- 운전석 -->
+                    <path d="M 65 25 L 95 25 L 95 65 L 65 65 Z" fill="#FFCA28" rx="5"/>
+                    <rect x="75" y="30" width="15" height="15" rx="3" fill="#81D4FA"/>
+                    <circle cx="70" cy="50" r="3" fill="#5D4037"/><circle cx="82" cy="50" r="3" fill="#5D4037"/>
+                    <path d="M 72 55 Q 76 60 80 55" fill="none" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/>
+                    <!-- 커다란 짐칸 (흙 가득) -->
+                    <path d="M 5 15 L 60 15 L 55 60 L 15 60 Z" fill="#29B6F6" stroke="#0288D1" stroke-width="4" stroke-linejoin="round"/>
+                    <path d="M 10 15 Q 20 0 30 15 Q 40 5 50 15 Q 55 10 60 15 Z" fill="#795548"/> <!-- 흙 -->
+                </g>
+            `
+        },
+        {
+            id: 'mixer',
+            name: '레미콘',
+            svg: `
+                <g transform="translate(10, 10) scale(0.85)">
+                    <!-- 바퀴 -->
+                    <circle cx="20" cy="75" r="14" fill="#424242"/><circle cx="20" cy="75" r="5" fill="#E0E0E0"/>
+                    <circle cx="65" cy="75" r="14" fill="#424242"/><circle cx="65" cy="75" r="5" fill="#E0E0E0"/>
+                    <circle cx="85" cy="75" r="14" fill="#424242"/><circle cx="85" cy="75" r="5" fill="#E0E0E0"/>
+                    <!-- 차체 및 운전석 -->
+                    <rect x="15" y="60" width="80" height="10" rx="4" fill="#BDBDBD"/>
+                    <path d="M 70 25 L 95 25 L 95 65 L 70 65 Z" fill="#FFCA28" rx="5"/>
+                    <rect x="80" y="30" width="10" height="15" rx="3" fill="#81D4FA"/>
+                    <circle cx="75" cy="50" r="3" fill="#5D4037"/><circle cx="85" cy="50" r="3" fill="#5D4037"/>
+                    <!-- 빙글빙글 커다란 믹서 통 -->
+                    <ellipse cx="40" cy="35" rx="30" ry="22" fill="#66BB6A" stroke="#4CAF50" stroke-width="4" transform="rotate(-15 40 35)"/>
+                    <!-- 통의 줄무늬 -->
+                    <path d="M 20 20 Q 35 55 55 45" fill="none" stroke="#FFF" stroke-width="5" opacity="0.6"/>
+                    <path d="M 15 35 Q 35 65 45 60" fill="none" stroke="#FFF" stroke-width="5" opacity="0.6"/>
+                </g>
+            `
+        },
+        {
+            id: 'road_roller',
+            name: '로드롤러',
+            svg: `
+                <g transform="translate(5, 10) scale(0.9)">
+                    <!-- 뒷바퀴 -->
+                    <circle cx="75" cy="65" r="18" fill="#424242"/><circle cx="75" cy="65" r="6" fill="#E0E0E0"/>
+                    <!-- 땅을 다지는 커다란 앞 롤러 -->
+                    <rect x="10" y="40" width="35" height="45" rx="5" fill="#BDBDBD" stroke="#9E9E9E" stroke-width="4"/>
+                    <circle cx="27.5" cy="62.5" r="6" fill="#424242"/>
+                    <!-- 롤러 연결 프레임 -->
+                    <path d="M 40 45 L 27.5 62.5" stroke="#FFCA28" stroke-width="10" stroke-linecap="round"/>
+                    <path d="M 10 45 L 27.5 62.5" stroke="#FFCA28" stroke-width="10" stroke-linecap="round"/>
+                    <!-- 본체 -->
+                    <rect x="40" y="30" width="45" height="35" rx="5" fill="#FFCA28"/>
+                    <!-- 운전석 (지붕) -->
+                    <rect x="45" y="5" width="35" height="25" rx="4" fill="#FFB74D"/>
+                    <rect x="50" y="10" width="25" height="20" rx="3" fill="#81D4FA"/>
+                    <!-- 얼굴 표정 -->
+                    <circle cx="50" cy="45" r="3" fill="#5D4037"/><circle cx="65" cy="45" r="3" fill="#5D4037"/>
+                    <path d="M 53 50 Q 57 55 62 50" fill="none" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/>
+                </g>
+            `
+        },
+        {
+            id: 'bulldozer',
+            name: '불도저',
+            svg: `
+                <g transform="translate(5, 10) scale(0.9)">
+                    <!-- 무한궤도 바퀴 -->
+                    <rect x="30" y="60" width="60" height="25" rx="12" fill="#424242"/>
+                    <circle cx="40" cy="72" r="6" fill="#9E9E9E"/><circle cx="60" cy="72" r="6" fill="#9E9E9E"/><circle cx="80" cy="72" r="6" fill="#9E9E9E"/>
+                    <!-- 차체 -->
+                    <rect x="35" y="30" width="50" height="35" rx="8" fill="#FF9800"/>
+                    <rect x="55" y="10" width="25" height="20" rx="5" fill="#FFB74D"/>
+                    <rect x="60" y="15" width="15" height="15" rx="3" fill="#81D4FA"/>
+                    <!-- 표정 -->
+                    <circle cx="45" cy="45" r="3" fill="#5D4037"/><circle cx="55" cy="45" r="3" fill="#5D4037"/>
+                    <path d="M 47 50 Q 50 55 53 50" fill="none" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/>
+                    <!-- 넓적한 큰 밀판 -->
+                    <path d="M 30 20 Q 10 50 30 90 L 5 90 Q 0 50 15 20 Z" fill="#9E9E9E" stroke="#757575" stroke-width="4"/>
+                    <!-- 밀판 연결부 -->
+                    <line x1="25" y1="55" x2="45" y2="55" stroke="#757575" stroke-width="8" stroke-linecap="round"/>
+                </g>
+            `
+        },
+        {
+            id: 'crane',
+            name: '크레인',
+            svg: `
+                <g transform="translate(5, 5) scale(0.9)">
+                    <!-- 바퀴 -->
+                    <circle cx="20" cy="80" r="12" fill="#424242"/>
+                    <circle cx="50" cy="80" r="12" fill="#424242"/>
+                    <circle cx="80" cy="80" r="12" fill="#424242"/>
+                    <!-- 차체 -->
+                    <rect x="10" y="65" width="80" height="12" rx="4" fill="#FFCA28"/>
+                    <!-- 운전석 (오른쪽) -->
+                    <rect x="65" y="40" width="25" height="25" rx="5" fill="#FFCA28"/>
+                    <rect x="70" y="45" width="15" height="15" rx="3" fill="#81D4FA"/>
+                    <!-- 차체 왼쪽 부분 및 얼굴 -->
+                    <rect x="20" y="45" width="35" height="20" rx="5" fill="#FFCA28"/>
+                    <circle cx="30" cy="55" r="3" fill="#5D4037"/><circle cx="45" cy="55" r="3" fill="#5D4037"/>
+                    <path d="M 34 60 Q 37 64 41 60" fill="none" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/>
+                    <!-- 하늘로 뻗은 긴 기중기 팔 -->
+                    <path d="M 40 50 L 10 5" fill="none" stroke="#FFA000" stroke-width="12" stroke-linecap="round"/>
+                    <!-- 줄과 갈고리 -->
+                    <line x1="10" y1="5" x2="10" y2="35" stroke="#757575" stroke-width="3"/>
+                    <path d="M 5 35 Q 10 50 15 35" fill="none" stroke="#424242" stroke-width="4" stroke-linecap="round"/>
+                </g>
+            `
+        },
+        {
+            id: 'excavator',
+            name: '포크레인',
+            svg: `
+                <g transform="translate(5, 5) scale(0.9)">
+                    <!-- 무한궤도(바퀴) -->
+                    <rect x="35" y="65" width="55" height="25" rx="12" fill="#424242"/>
+                    <circle cx="45" cy="77" r="8" fill="#9E9E9E"/><circle cx="62" cy="77" r="8" fill="#9E9E9E"/><circle cx="80" cy="77" r="8" fill="#9E9E9E"/>
+                    <!-- 몸체 및 운전석 -->
+                    <rect x="45" y="35" width="45" height="35" rx="8" fill="#FFCA28"/>
+                    <rect x="65" y="15" width="25" height="25" rx="5" fill="#FFCA28"/>
+                    <rect x="70" y="20" width="15" height="15" rx="3" fill="#81D4FA"/>
+                    <!-- 귀여운 얼굴 -->
+                    <path d="M 50 50 Q 55 55 60 50" fill="none" stroke="#5D4037" stroke-width="3" stroke-linecap="round"/>
+                    <circle cx="52" cy="45" r="3" fill="#5D4037"/><circle cx="58" cy="45" r="3" fill="#5D4037"/>
+                    <!-- 꺾인 팔 강조 -->
+                    <path d="M 50 40 L 25 20 L 20 50" fill="none" stroke="#FFCA28" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
+                    <path d="M 50 40 L 25 20 L 20 50" fill="none" stroke="#FFF" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" opacity="0.5"/>
+                    <!-- 삽 (포크레인 버킷) -->
+                    <path d="M 5 45 Q 25 90 35 60 Z" fill="#9E9E9E" stroke="#757575" stroke-width="3" stroke-linejoin="round"/>
+                    <path d="M 5 45 L 8 50 L 12 43 L 15 50 L 20 42" fill="none" stroke="#757575" stroke-width="3" stroke-linejoin="round"/>
+                </g>
+            `
+        },
+        {
+            id: 'tractor',
+            name: '트랙터',
+            svg: `
+                <g transform="translate(10, 10) scale(0.85)">
+                    <!-- 아주 큰 뒷바퀴 -->
+                    <circle cx="25" cy="60" r="28" fill="#424242"/><circle cx="25" cy="60" r="12" fill="#E0E0E0"/>
+                    <path d="M 5 60 L 45 60" stroke="#FFF" stroke-width="3" opacity="0.3"/> <!-- 바퀴 주름 -->
+                    <path d="M 25 40 L 25 80" stroke="#FFF" stroke-width="3" opacity="0.3"/>
+                    <!-- 작은 앞바퀴 -->
+                    <circle cx="80" cy="70" r="16" fill="#424242"/><circle cx="80" cy="70" r="6" fill="#E0E0E0"/>
+                    <!-- 몸체 (초록색) -->
+                    <path d="M 10 30 L 50 30 L 55 45 L 90 45 L 90 60 L 10 60 Z" fill="#4CAF50" stroke="#388E3C" stroke-width="4" stroke-linejoin="round"/>
+                    <!-- 운전석 (캐빈) -->
+                    <rect x="15" y="5" width="30" height="25" rx="4" fill="#81D4FA" stroke="#4CAF50" stroke-width="4"/>
+                    <!-- 배기구 (연통) -->
+                    <rect x="75" y="15" width="6" height="30" rx="2" fill="#9E9E9E"/>
+                    <path d="M 70 15 L 86 15" stroke="#757575" stroke-width="4" stroke-linecap="round"/>
+                    <!-- 엔진룸 앞 귀여운 얼굴 -->
+                    <circle cx="68" cy="52" r="3.5" fill="#FFF"/><circle cx="82" cy="52" r="3.5" fill="#FFF"/>
+                    <circle cx="69" cy="52" r="1.5" fill="#5D4037"/><circle cx="81" cy="52" r="1.5" fill="#5D4037"/>
+                    <path d="M 72 56 Q 75 59 78 56" fill="none" stroke="#FFF" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
+            `
+        }
+    ];
+
+    /* --- 상태 변수 --- */
+    let currentQuestions = [];
+    let currentIndex = 0;
+    let isAnimating = false; // 중복 클릭 방지
+    let playerName = "우리 친구"; // 아이 이름 저장용 변수 추가
+
+    /* --- Web Audio API (아이가 좋아하는 부드러운 효과음) --- */
+    let audioCtx;
+
+    function initAudio() {
+        if (!audioCtx) {
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+        }
+    }
+
+    // 맑은 "띵동댕~" (정답)
+    function playCorrectSound() {
+        initAudio();
+        if(!audioCtx) return;
+        const now = audioCtx.currentTime;
+        
+        const playNote = (freq, time, dur) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, time);
+            gain.gain.setValueAtTime(0, time);
+            gain.gain.linearRampToValueAtTime(0.2, time + 0.05);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(time);
+            osc.stop(time + dur);
+        };
+        
+        playNote(523.25, now, 0.4);       // C5
+        playNote(659.25, now + 0.15, 0.4); // E5
+        playNote(783.99, now + 0.3, 0.4);  // G5
+        playNote(1046.50, now + 0.45, 0.8);// C6 (길게)
+    }
+
+    // 부드럽게 "뿅~" (오답)
+    function playWrongSound() {
+        initAudio();
+        if(!audioCtx) return;
+        const now = audioCtx.currentTime;
+        
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        
+        // 주파수가 빠르게 위로 올라감 (뿅~ 느낌)
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(600, now + 0.2);
+        
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(0.15, now + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+    }
+
+    // 우승 축하 사운드
+    function playWinSound() {
+        initAudio();
+        if(!audioCtx) return;
+        setTimeout(playCorrectSound, 0);
+        setTimeout(playCorrectSound, 400);
+    }
+
+    // 일반 버튼 클릭 사운드
+    function playClick() {
+        initAudio();
+        if(!audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.1);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.1);
+    }
+
+
+    /* --- 게임 로직 --- */
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function startGame() {
+        playClick();
+        
+        // 아이 이름 입력값 가져오기
+        const nameInput = document.getElementById('child-name').value.trim();
+        if (nameInput) {
+            playerName = nameInput;
+        }
+
+        // 7개 중 5문제를 랜덤하게 섞어서 출제
+        currentQuestions = shuffleArray([...machineryData]).slice(0, 5);
+        currentIndex = 0;
+        showScreen('quiz-screen');
+        loadQuestion();
+    }
+
+    function resetGame() {
+        playClick();
+        startGame();
+    }
+
+    // 단어에 맞는 조사 생성 (은/는, 을/를)
+    function getParticle(word, type) {
+        // 받침이 있는 단어들 (하드코딩 - 덤프트럭, 레미콘, 크레인, 포크레인)
+        const hasJongseong = ['덤프트럭', '레미콘', '크레인', '포크레인'].includes(word);
+        if (type === 'eun_neun') return hasJongseong ? '은' : '는';
+        if (type === 'eul_reul') return hasJongseong ? '을' : '를';
+        return '';
+    }
+
+    function loadQuestion() {
+        isAnimating = false;
+        const currentM = currentQuestions[currentIndex];
+        
+        // 질문 문구 랜덤 생성
+        const questionTemplates = [
+            (name) => `${name}${getParticle(name, 'eul_reul')} 찾아라!`,
+            (name) => `${name}${getParticle(name, 'eun_neun')} 어디 있을까?`,
+            (name) => `어떤 차가 ${name}일까?`
+        ];
+        const randomQ = questionTemplates[Math.floor(Math.random() * questionTemplates.length)](currentM.name);
+        document.getElementById('question-title').innerText = randomQ;
+
+        // 오답용 보기 2개 뽑기 (정답 제외)
+        const wrongAnswers = machineryData.filter(m => m.id !== currentM.id);
+        const selectedWrongs = shuffleArray(wrongAnswers).slice(0, 2);
+
+        // 정답 1개 + 오답 2개를 섞어서 화면에 배치
+        const options = shuffleArray([currentM, ...selectedWrongs]);
+
+        const container = document.getElementById('cards-container');
+        container.innerHTML = '';
+        
+        options.forEach(opt => {
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = `<svg viewBox="0 0 100 100">${opt.svg}</svg>`;
+            card.onclick = () => handleAnswer(opt.id === currentM.id);
+            container.appendChild(card);
+        });
+    }
+
+    function handleAnswer(isCorrect) {
+        if (isAnimating) return; // 애니메이션 중 중복 클릭 방지
+        isAnimating = true;
+
+        const overlay = document.getElementById('feedback-overlay');
+        const emoji = document.getElementById('feedback-emoji');
+        const msg = document.getElementById('feedback-message');
+
+        if (isCorrect) {
+            playCorrectSound();
+            emoji.innerText = '🎉';
+            msg.innerText = '딩동댕!\n정말 멋져!';
+            msg.style.color = '#E91E63';
+            overlay.classList.add('show');
+            fireConfetti(); // 폭죽 애니메이션
+
+            setTimeout(() => {
+                overlay.classList.remove('show');
+                currentIndex++;
+                if (currentIndex >= currentQuestions.length) {
+                    playWinSound();
+                    
+                    // 결과 화면 이름 반영 로직 (이름 받침 유무에 따른 자연스러운 조사 변환)
+                    const resultTitleObj = document.getElementById('result-title');
+                    if (playerName === "우리 친구") {
+                        resultTitleObj.innerHTML = `우와!<br>너는 천재<br>중장비 박사야!`;
+                    } else {
+                        const lastChar = playerName.charAt(playerName.length - 1);
+                        const charCode = lastChar.charCodeAt(0);
+                        // 한글 받침 유무 확인 공식 적용
+                        const hasJong = (charCode >= 0xAC00 && charCode <= 0xD7A3) ? (charCode - 0xAC00) % 28 > 0 : false;
+                        const i_neun = hasJong ? "이는" : "는";
+                        const a_ya = hasJong ? "아" : "야";
+                        
+                        // 결과 텍스트 생성
+                        resultTitleObj.innerHTML = `우와!<br><span style="color:#FF9800">${playerName}</span>${i_neun} 천재<br>중장비 박사야!<br><span style="font-size: 2.2rem; color: #1976D2; display: block; margin-top: 15px;">너무 잘했어 ${playerName}${a_ya} !</span>`;
+                    }
+
+                    showScreen('result-screen');
+                    fireConfetti(true); // 왕창 쏟아지는 폭죽
+                } else {
+                    loadQuestion(); // 다음 문제
+                }
+            }, 2500);
+
+        } else {
+            playWrongSound();
+            emoji.innerText = '👀';
+            msg.innerText = '어라?\n다시 골라볼까?';
+            msg.style.color = '#3F51B5';
+            overlay.classList.add('show');
+
+            setTimeout(() => {
+                overlay.classList.remove('show');
+                isAnimating = false; // 다시 선택할 수 있게 락 해제
+            }, 1800);
+        }
+    }
+
+    /* --- 배열 랜덤 섞기 유틸리티 --- */
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+        return array;
+    }
+
+    /* --- 화려한 폭죽 (Confetti) 캔버스 애니메이션 --- */
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animationId;
+
+    function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function fireConfetti(isMassive = false) {
+        const colors = ['#FFCA28', '#E91E63', '#2196F3', '#4CAF50', '#9C27B0', '#FF5722'];
+        const count = isMassive ? 180 : 60;
+        
+        for (let i = 0; i < count; i++) {
+            particles.push({
+                x: canvas.width / 2,
+                y: canvas.height / 2 + 50,
+                r: Math.random() * 8 + 6,
+                dx: Math.random() * 12 - 6,
+                dy: Math.random() * -20 - 5,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                tilt: Math.floor(Math.random() * 10) - 10,
+                tiltAngleInc: (Math.random() * 0.07) + 0.05,
+                tiltAngle: 0
+            });
+        }
+
+        if (!animationId) {
+            animateConfetti();
+        }
+    }
+
+    function animateConfetti() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        let activeParticles = 0;
+
+        particles.forEach((p) => {
+            p.tiltAngle += p.tiltAngleInc;
+            p.y += (Math.cos(p.tiltAngle) + 1 + p.r / 2) / 2;
+            p.x += Math.sin(p.tiltAngle) * 2 + p.dx;
+            p.dy += 0.25; // 중력
+            p.y += p.dy;
+
+            if (p.y <= canvas.height) {
+                activeParticles++;
+                ctx.beginPath();
+                ctx.lineWidth = p.r;
+                ctx.strokeStyle = p.color;
+                ctx.moveTo(p.x + p.tilt + p.r, p.y);
+                ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r);
+                ctx.stroke();
+            }
+        });
+
+        // 화면 밖으로 완전히 나간 파티클은 배열에서 제거
+        particles = particles.filter(p => p.y <= canvas.height);
+
+        if (particles.length > 0) {
+            animationId = requestAnimationFrame(animateConfetti);
+        } else {
+            cancelAnimationFrame(animationId);
+            animationId = null;
+        }
+    }
+</script>
+
+</body>
+</html>
